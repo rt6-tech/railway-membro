@@ -19,6 +19,36 @@ let cachedModels: GemmiModel[] = [
   },
 ];
 
+function inferCapabilities(id: string): string[] {
+  const lowerId = id.toLowerCase();
+  const caps = ["text"];
+
+  if (lowerId.includes("code") || lowerId.includes("coding")) {
+    caps.push("coding");
+  }
+  if (
+    lowerId.includes("reason") ||
+    lowerId.includes("nemotron") ||
+    lowerId.includes("savant")
+  ) {
+    caps.push("reasoning");
+  }
+  if (lowerId.includes("tool") || lowerId.includes("nemotron")) {
+    caps.push("tools");
+  }
+  if (lowerId.includes("chat")) {
+    caps.push("fast");
+  }
+  if (lowerId.includes("vision") || lowerId.includes("image")) {
+    caps.push("image");
+  }
+  if (lowerId.includes("multi")) {
+    caps.push("multi");
+  }
+
+  return caps;
+}
+
 export function getCachedModels(): GemmiModel[] {
   return cachedModels;
 }
@@ -43,21 +73,13 @@ export async function refreshModels(): Promise<GemmiModel[]> {
     };
 
     if (Array.isArray(payload.data) && payload.data.length > 0) {
-      cachedModels = payload.data.map((m) => {
-        const lowerId = m.id.toLowerCase();
-        const caps = ["text"];
-        if (lowerId.includes("code") || lowerId.includes("coding")) caps.push("coding");
-        if (lowerId.includes("vision") || lowerId.includes("image")) caps.push("image");
-        if (lowerId.includes("multi")) caps.push("multi");
-
-        return {
-          id: m.id,
-          name: m.id,
-          display_name: m.name || m.id,
-          allowed: true,
-          capabilities: caps,
-        };
-      });
+      cachedModels = payload.data.map((m) => ({
+        id: m.id,
+        name: m.id,
+        display_name: m.name || m.id,
+        allowed: true,
+        capabilities: inferCapabilities(m.id),
+      }));
     }
   } catch (err) {
     console.warn("Could not fetch FreeAI /models, keeping cache:", err);
@@ -67,9 +89,15 @@ export async function refreshModels(): Promise<GemmiModel[]> {
 
 export function filterModels(path: string): GemmiModel[] {
   if (path === "/models/allowed") return cachedModels.filter((m) => m.allowed);
-  if (path === "/models/image") return cachedModels.filter((m) => m.capabilities.includes("image"));
-  if (path === "/models/multi") return cachedModels.filter((m) => m.capabilities.length > 1);
-  if (path === "/models/text") return cachedModels.filter((m) => m.capabilities.includes("text"));
+  if (path === "/models/image") {
+    return cachedModels.filter((m) => m.capabilities.includes("image"));
+  }
+  if (path === "/models/multi") {
+    return cachedModels.filter((m) => m.capabilities.length > 1);
+  }
+  if (path === "/models/text") {
+    return cachedModels.filter((m) => m.capabilities.includes("text"));
+  }
   return cachedModels; // /models/all
 }
 
